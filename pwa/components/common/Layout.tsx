@@ -1,11 +1,9 @@
 import {type ReactNode} from "react";
 
-import {Header} from "./Header";
-
 export const Layout = ({ children }: { children: ReactNode }) => {
   return (
       <>
-        <Header/>
+        {/* TODO: Add Endurance Labs Campaign Manager header/navigation if needed */}
         {children}
       </>
   );

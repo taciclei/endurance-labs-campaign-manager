@@ -68,7 +68,15 @@ final readonly class OidcDiscoveryTokenHandler implements AccessTokenHandlerInte
             $keyset = JWKSet::createFromJson(
                 $this->cache->get('oidc.jwkSet', function (ItemInterface $item) use ($oidcConfiguration): string {
                     $item->expiresAfter($this->ttl);
-                    $response = $this->securityAuthorizationClient->request('GET', $oidcConfiguration['jwks_uri']);
+                    // Extract relative path from jwks_uri to use with scoped client's base_uri
+                    // This handles Docker network issues where external URLs aren't reachable internally
+                    $jwksUri = $oidcConfiguration['jwks_uri'];
+                    $parsedUrl = parse_url($jwksUri);
+                    $relativePath = $parsedUrl['path'] ?? $jwksUri;
+                    // Remove the realm prefix to get relative path (e.g., /oidc/realms/demo/protocol/... -> protocol/...)
+                    $relativePath = preg_replace('#^/oidc/realms/[^/]+/#', '', $relativePath);
+
+                    $response = $this->securityAuthorizationClient->request('GET', $relativePath);
                     // we only need signature key
                     $keys = array_filter($response->toArray()['keys'], static fn (array $key): bool => 'sig' === $key['use']);
 

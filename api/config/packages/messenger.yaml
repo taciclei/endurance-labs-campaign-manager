@@ -1,0 +1,32 @@
+framework:
+    messenger:
+        # Send failed messages to the failed transport for later retry
+        failure_transport: failed
+
+        transports:
+            # Async transport using Doctrine (stores messages in database)
+            async:
+                dsn: 'doctrine://default?queue_name=async'
+                options:
+                    # Auto-setup creates the messenger_messages table
+                    auto_setup: true
+
+            # Failed messages transport
+            failed:
+                dsn: 'doctrine://default?queue_name=failed'
+                options:
+                    auto_setup: true
+
+            # Synchronous transport for testing
+            sync: 'sync://'
+
+        routing:
+            # Route Bitly sync messages to async transport
+            'App\Analytics\Infrastructure\Messenger\Message\SyncBitlyClicksMessage': async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                # In tests, use in-memory transport instead of Doctrine
+                async: 'in-memory://'

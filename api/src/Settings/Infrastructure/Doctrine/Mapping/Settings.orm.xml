@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                          https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Settings\Domain\Model\Settings" table="settings">
+        <!-- Primary Key -->
+        <id name="id" type="integer">
+            <generator strategy="SEQUENCE"/>
+            <sequence-generator sequence-name="settings_id_seq" allocation-size="1" initial-value="1"/>
+        </id>
+
+        <!-- Instance Identity (stored as simple fields, wrapped in InstanceName VO) -->
+        <field name="instanceName" column="instance_name" type="string" length="255" nullable="false"/>
+        <field name="instanceUrl" column="instance_url" type="string" length="255" nullable="true"/>
+        <field name="instanceLogo" column="instance_logo" type="string" length="255" nullable="true"/>
+
+        <!-- API Keys (encrypted) -->
+        <field name="bitlyApiKey" column="bitly_api_key" type="text" nullable="true"/>
+        <field name="brevoApiKey" column="brevo_api_key" type="text" nullable="true"/>
+
+        <!-- Maintenance Mode (stored as separate fields, wrapped in MaintenanceMode VO) -->
+        <field name="maintenanceEnabled" column="maintenance_mode" type="boolean" nullable="false"/>
+        <field name="maintenanceMessage" column="maintenance_message" type="text" nullable="true"/>
+
+        <!-- Timestamps -->
+        <field name="createdAt" column="created_at" type="datetime_immutable" nullable="false"/>
+        <field name="updatedAt" column="updated_at" type="datetime_immutable" nullable="true"/>
+
+        <!-- Lifecycle Callbacks -->
+        <lifecycle-callbacks>
+            <lifecycle-callback type="prePersist" method="onPrePersist"/>
+        </lifecycle-callbacks>
+    </entity>
+</doctrine-mapping>

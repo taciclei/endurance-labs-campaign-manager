@@ -27,7 +27,7 @@
   "oauth2DeviceCodeLifespan": 600,
   "oauth2DevicePollingInterval": 5,
   "enabled": true,
-  "sslRequired": "external",
+  "sslRequired": "none",
   "registrationAllowed": false,
   "registrationEmailAsUsername": false,
   "rememberMe": false,
@@ -74,6 +74,21 @@
         "composite": true,
         "composites": {
           "realm": [
+            "user"
+          ]
+        },
+        "clientRole": false,
+        "containerId": "64ed6e3f-772f-4255-9a58-c0eb28c3b70e",
+        "attributes": {}
+      },
+      {
+        "id": "4c50766b-bab5-4844-b610-3efb77de221g",
+        "name": "super_admin",
+        "description": "Super Admin role (includes 'admin' and 'user' roles)",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "admin",
             "user"
           ]
         },
@@ -522,6 +537,7 @@
         }
       ],
       "realmRoles": [
+        "super_admin",
         "admin"
       ]
     },

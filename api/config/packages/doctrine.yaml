@@ -8,6 +8,11 @@ doctrine:
 
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
+
+        # Custom Doctrine types for Value Objects
+        types:
+            # channel_type: App\CampaignManagement\Infrastructure\Doctrine\Type\ChannelTypeType  # Disabled - using string + getter/setter workaround
+            campaign_status: App\CampaignManagement\Infrastructure\Doctrine\Type\CampaignStatusType
     orm:
         auto_generate_proxy_classes: true
         enable_lazy_ghost_objects: true
@@ -17,13 +22,40 @@ doctrine:
         identity_generation_preferences:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
         auto_mapping: true
+        dql:
+            string_functions:
+                DATE: DoctrineExtensions\Query\Postgresql\Date
+                DATE_FORMAT: DoctrineExtensions\Query\Postgresql\DateFormat
+                DATE_TRUNC: DoctrineExtensions\Query\Postgresql\DateTrunc
         mappings:
-            App:
+            # DDD Bounded Contexts mappings
+            Tenant:
                 type: attribute
                 is_bundle: false
-                dir: '%kernel.project_dir%/src/Entity'
-                prefix: 'App\Entity'
-                alias: App
+                dir: '%kernel.project_dir%/src/Tenant/Domain/Model'
+                prefix: 'App\Tenant\Domain\Model'
+                alias: Tenant
+
+            CampaignManagement:
+                type: attribute
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/CampaignManagement/Domain/Model'
+                prefix: 'App\CampaignManagement\Domain\Model'
+                alias: CampaignManagement
+
+            Analytics:
+                type: attribute
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Analytics/Domain/Model'
+                prefix: 'App\Analytics\Domain\Model'
+                alias: Analytics
+
+            Settings:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Settings/Infrastructure/Doctrine/Mapping'
+                prefix: 'App\Settings\Domain\Model'
+                alias: Settings
         controller_resolver:
             auto_mapping: false
 

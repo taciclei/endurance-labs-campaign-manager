@@ -1,0 +1,67 @@
+parameters:
+    locale: 'fr'
+
+sylius_resource:
+    translation:
+        locale_provider: 'sylius.translation_locale_provider.immutable'
+    resources:
+        # User Resource Configuration
+        app.user:
+            driver: doctrine/orm
+            classes:
+                model: App\Tenant\Domain\Model\User
+                interface: App\Tenant\Domain\Model\UserInterface
+                repository: App\Tenant\Infrastructure\Doctrine\Repository\UserRepository
+                factory: App\Tenant\Infrastructure\Sylius\Factory\UserFactory
+
+        # Company Resource Configuration
+        app.company:
+            driver: doctrine/orm
+            classes:
+                model: App\Tenant\Domain\Model\Company
+                interface: App\Tenant\Domain\Model\CompanyInterface
+                repository: App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository
+                factory: App\Tenant\Infrastructure\Sylius\Factory\CompanyFactory
+
+        # Campaign Management Resources
+        app.campaign:
+            driver: doctrine/orm
+            classes:
+                model: App\CampaignManagement\Domain\Model\Campaign
+                interface: App\CampaignManagement\Domain\Model\CampaignInterface
+                repository: App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository
+                factory: App\CampaignManagement\Infrastructure\Sylius\Factory\CampaignFactory
+
+        app.channel:
+            driver: doctrine/orm
+            classes:
+                model: App\CampaignManagement\Domain\Model\Channel
+                interface: App\CampaignManagement\Domain\Model\ChannelInterface
+                repository: App\CampaignManagement\Infrastructure\Doctrine\Repository\ChannelRepository
+                factory: App\CampaignManagement\Infrastructure\Sylius\Factory\ChannelFactory
+
+        # Analytics Resources
+        app.click:
+            driver: doctrine/orm
+            classes:
+                model: App\Analytics\Domain\Model\Click
+                interface: App\Analytics\Domain\Model\ClickInterface
+                repository: App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository
+                factory: App\Analytics\Infrastructure\Sylius\Factory\ClickFactory
+
+        app.sync_log:
+            driver: doctrine/orm
+            classes:
+                model: App\Analytics\Domain\Model\SyncLog
+                interface: App\Analytics\Domain\Model\SyncLogInterface
+                repository: App\Analytics\Infrastructure\Doctrine\Repository\SyncLogRepository
+                factory: App\Analytics\Infrastructure\Sylius\Factory\SyncLogFactory
+
+        # Settings Resource (Singleton)
+        app.settings:
+            driver: doctrine/orm
+            classes:
+                model: App\Settings\Domain\Model\Settings
+                interface: App\Settings\Domain\Model\SettingsInterface
+                repository: App\Settings\Infrastructure\Doctrine\Repository\SettingsRepository
+                factory: App\Settings\Infrastructure\Sylius\Factory\SettingsFactory

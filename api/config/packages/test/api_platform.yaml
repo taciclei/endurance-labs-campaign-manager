@@ -1,0 +1,7 @@
+api_platform:
+    defaults:
+        mercure: false
+
+    # Completely disable Mercure integration in tests
+    mercure:
+        enabled: false

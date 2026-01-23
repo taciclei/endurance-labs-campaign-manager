@@ -2,7 +2,12 @@ security:
     # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     providers:
         app_user_provider:
-            id: 'App\Security\Core\UserProvider'
+            id: 'App\Tenant\Infrastructure\Security\OidcUserProvider'
+
+    role_hierarchy:
+        OIDC_SUPER_ADMIN: [OIDC_USER, ROLE_USER, ROLE_SUPER_ADMIN]
+        OIDC_USER: [ROLE_USER]
+
     firewalls:
         dev:
             pattern: ^/(_(profiler|wdt)|css|images|js)/
@@ -42,12 +47,12 @@ when@dev: *prod
 when@test:
     security:
         firewalls:
+            dev:
+                pattern: ^/(_(profiler|wdt)|css|images|js)/
+                security: false
             main:
-                access_token:
-                    token_handler:
-                        oidc:
-                            claim: 'email'
-                            audience: '%env(OIDC_AUD)%'
-                            issuers: [ '%env(OIDC_SERVER_URL)%' ]
-                            algorithm: 'ES256'
-                            keyset: '{"keys":[%env(OIDC_JWK)%]}'
+                lazy: true
+                provider: app_user_provider
+                stateless: true
+                jwt:
+                    provider: app_user_provider

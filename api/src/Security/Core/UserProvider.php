@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Security\Core;
 
-use App\Entity\User;
-use App\Repository\UserRepository;
+use App\Tenant\Domain\Model\User;
+use App\Tenant\Domain\Repository\UserRepositoryInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\User\AttributesBasedUserProviderInterface;
@@ -16,7 +16,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  */
 final readonly class UserProvider implements AttributesBasedUserProviderInterface
 {
-    public function __construct(private ManagerRegistry $registry, private UserRepository $repository)
+    public function __construct(private ManagerRegistry $registry, private UserRepositoryInterface $repository)
     {
     }
 
@@ -42,20 +42,33 @@ final readonly class UserProvider implements AttributesBasedUserProviderInterfac
      */
     public function loadUserByIdentifier(string $identifier, array $attributes = []): UserInterface
     {
-        $user = $this->repository->findOneBy(['email' => $identifier]) ?: new User();
-        $user->email = $identifier;
+        $user = $this->repository->findOneBy(['email' => $identifier]);
+
+        // Si l'utilisateur n'existe pas et qu'on n'a pas les attributs OIDC nécessaires, c'est une erreur
+        if (!$user && empty($attributes)) {
+            throw new UnsupportedUserException(sprintf('User with email "%s" not found.', $identifier));
+        }
+
+        // Si l'utilisateur existe déjà, le retourner (cas JWT / tests)
+        if ($user) {
+            return $user;
+        }
+
+        // Sinon, créer un nouvel utilisateur à partir des attributs OIDC
+        $user = new User();
+        $user->setEmail($identifier);
 
         if (!isset($attributes['given_name'])) {
             throw new UnsupportedUserException('Property "given_name" is missing in token attributes.');
         }
 
-        $user->firstName = $attributes['given_name'];
+        $user->setFirstName($attributes['given_name']);
 
         if (!isset($attributes['family_name'])) {
             throw new UnsupportedUserException('Property "family_name" is missing in token attributes.');
         }
 
-        $user->lastName = $attributes['family_name'];
+        $user->setLastName($attributes['family_name']);
 
         $this->repository->save($user);
 

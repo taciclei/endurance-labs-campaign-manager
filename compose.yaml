@@ -51,6 +51,10 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:-!ChangeThisNextAuthSecret!}
       AUTH_URL: ${AUTH_URL:-https://localhost/api/auth}
       NEXT_SHARP_PATH: /srv/app/node_modules/sharp
+    ports:
+      - target: 3000
+        published: ${PWA_PORT:-3000}
+        protocol: tcp
 
 ###> doctrine/doctrine-bundle ###
   database:
