@@ -1,0 +1,24 @@
+services:
+    # Make JwtTokenGenerator public for tests
+    App\Service\JwtTokenGenerator:
+        public: true
+        autowire: true
+
+    # Completely disable OIDC Voters in test environment (use standard Symfony role checking)
+    App\Security\Voter\OidcRoleVoter: ~
+    App\Security\Voter\OidcTokenPermissionVoter: ~
+    App\Security\Voter\OidcTokenIntrospectRoleVoter: ~
+    App\Security\Voter\OidcVoter: ~
+
+    # Use TestRoleVoter instead
+    App\Security\Voter\TestRoleVoter:
+        tags: ['security.voter']
+
+    # Replace Mercure Hub with no-op implementation to avoid TLS connection errors in tests
+    Symfony\Component\Mercure\HubInterface:
+        class: App\Shared\Infrastructure\Mercure\NoopHub
+
+    # Make workflow registry accessible in tests
+    test.workflow.registry:
+        alias: workflow.registry
+        public: true

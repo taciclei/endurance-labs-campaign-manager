@@ -1,11 +1,30 @@
 api_platform:
-    title: API Platform's demo
-    version: 4.2.12
+    title: Campaign Manager API
+    version: 1.0.0
     description: |
-        This is a demo application of the [API Platform](https://api-platform.com) framework.
-        [Its source code](https://github.com/api-platform/demo) includes various examples, check it out!
-        You may also be interested by [the GraphQL entrypoint](/graphql).
-        [A PWA](/) and [an admin](/admin) are consuming this API.
+        API for Campaign Manager - A SaaS multi-tenant platform for managing marketing campaigns
+        and tracking performance through Bitly link tracking.
+
+        Features:
+        - Multi-tenant architecture (Companies)
+        - Campaign management
+        - Channel tracking with Bitly integration
+        - Click analytics and reporting
+        - OIDC authentication via Keycloak
+    # Resource discovery paths (DDD: separate Resource configuration classes)
+    mapping:
+        paths:
+            # Pragmatic DDD: Scan Domain/Model for #[ApiResource] on entities
+            - '%kernel.project_dir%/src/Tenant/Domain/Model'
+            - '%kernel.project_dir%/src/CampaignManagement/Domain/Model'
+            - '%kernel.project_dir%/src/Analytics/Domain/Model'
+            - '%kernel.project_dir%/src/Settings/Domain/Model'
+            # DTO Pattern: Scan Infrastructure/ApiPlatform/Dto for API DTOs (User workaround)
+            - '%kernel.project_dir%/src/Tenant/Infrastructure/ApiPlatform/Dto'
+            # Stats and BitlySync DTOs (Analytics context)
+            - '%kernel.project_dir%/src/Analytics/Infrastructure/ApiPlatform/Dto'
+            # Custom Operations DTOs (CampaignManagement context)
+            - '%kernel.project_dir%/src/CampaignManagement/Infrastructure/ApiPlatform/Dto'
     # Mercure integration, remove if unwanted
     mercure:
         include_type: true
@@ -39,37 +58,3 @@ api_platform:
         scopes:
             openid: (required) Indicates that the application intends to use OIDC to verify the user's identity
 
-services:
-    _defaults:
-        autowire: false
-        autoconfigure: false
-        public: false
-
-    app.filter.review.admin.user:
-        parent: 'api_platform.doctrine.orm.search_filter'
-        arguments:
-            $properties: { user: 'exact' }
-        tags: [ 'api_platform.filter' ]
-
-    app.filter.review.admin.book:
-        parent: 'api_platform.doctrine.orm.search_filter'
-        arguments:
-            $properties: { book: 'exact' }
-        tags: [ 'api_platform.filter' ]
-
-    app.filter.review.admin.rating:
-        parent: 'api_platform.doctrine.orm.numeric_filter'
-        arguments:
-            $properties: { rating: ~ }
-        tags: [ 'api_platform.filter' ]
-
-    # "name" is not a property, it's only a method "getName"
-    # Can't apply ApiFilter PHP attribute on method, so declare filter manually
-    app.filter.user.admin.name:
-        class: 'App\Doctrine\Orm\Filter\NameFilter'
-        arguments:
-            $managerRegistry: '@doctrine'
-            $logger: '@logger'
-            $nameConverter: '@?api_platform.name_converter'
-            $properties: { name: 'ipartial' }
-        tags: [ 'api_platform.filter' ]

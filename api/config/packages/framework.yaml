@@ -26,6 +26,43 @@ framework:
             gutendex.client:
                 base_uri: 'https://gutendex.com/'
 
+    workflows:
+        campaign_status:
+            type: 'state_machine'
+            audit_trail:
+                enabled: true
+            marking_store:
+                type: 'method'
+                property: 'status'
+            supports:
+                - App\CampaignManagement\Domain\Model\Campaign
+            initial_marking: draft
+            places:
+                - draft
+                - active
+                - paused
+                - completed
+                - archived
+            transitions:
+                publish:
+                    from: draft
+                    to: active
+                pause:
+                    from: active
+                    to: paused
+                resume:
+                    from: paused
+                    to: active
+                complete:
+                    from: [active, paused]
+                    to: completed
+                archive:
+                    from: completed
+                    to: archived
+                reactivate:
+                    from: completed
+                    to: active
+
 when@test:
     framework:
         test: true

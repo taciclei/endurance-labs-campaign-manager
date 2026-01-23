@@ -19,14 +19,348 @@ services:
             - '../src/DependencyInjection/'
             - '../src/Entity/'
             - '../src/Kernel.php'
+            - '../src/*/Domain/Model/'
+            - '../src/*/Domain/Event/'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
-when@test:
-    services:
-        App\Tests\Api\Security\:
-            resource: '../tests/Api/Security/'
-            autowire: true
-            autoconfigure: true
-            public: true
+    # Campaign Manager Services Configuration
+    App\Service\BitlyService:
+        arguments:
+            $httpClient: '@http_client'
+
+    App\Service\BrevoService:
+        arguments:
+            $httpClient: '@http_client'
+
+    # Custom Normalizers for Value Objects
+    App\CampaignManagement\Infrastructure\Serializer\CampaignStatusNormalizer:
+        tags:
+            - { name: 'serializer.normalizer', priority: 100 }
+
+    # Disabled - using string storage workaround instead of ChannelType Value Object denormalization
+    # App\CampaignManagement\Infrastructure\Serializer\ChannelTypeNormalizer:
+    #     tags:
+    #         - { name: 'serializer.normalizer', priority: 100 }
+
+    # Doctrine Extensions for multi-tenant filtering
+    App\Doctrine\Orm\Extension\TenantExtension:
+        tags:
+            - { name: 'api_platform.doctrine.orm.query_extension.collection' }
+            - { name: 'api_platform.doctrine.orm.query_extension.item' }
+
+    App\Doctrine\Orm\Extension\ClickTenantExtension:
+        tags:
+            - { name: 'api_platform.doctrine.orm.query_extension.collection' }
+            - { name: 'api_platform.doctrine.orm.query_extension.item' }
+
+    # JWT Event Listeners
+    App\EventListener\JWTCreatedListener:
+        tags:
+            - { name: kernel.event_listener, event: lexik_jwt_authentication.on_jwt_created, method: onJWTCreated }
+
+    # Sylius Resources - Tenant Context
+    App\Tenant\Infrastructure\Sylius\Factory\UserFactory:
+        tags: ['sylius.factory']
+
+    App\Tenant\Infrastructure\Sylius\Factory\CompanyFactory:
+        tags: ['sylius.factory']
+
+    App\Tenant\Infrastructure\Doctrine\Repository\UserRepository:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+        tags: ['sylius.repository']
+
+    App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+        tags: ['sylius.repository']
+
+    # Command Handlers - Tenant Context
+    App\Tenant\Application\Command\InviteUser\InviteUserHandler:
+        arguments:
+            $userFactory: '@App\Tenant\Infrastructure\Sylius\Factory\UserFactory'
+            $userRepository: '@App\Tenant\Infrastructure\Doctrine\Repository\UserRepository'
+            $companyRepository: '@App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository'
+            $eventDispatcher: '@event_dispatcher'
+
+    App\Tenant\Application\Command\CreateCompany\CreateCompanyHandler:
+        arguments:
+            $companyFactory: '@App\Tenant\Infrastructure\Sylius\Factory\CompanyFactory'
+            $companyRepository: '@App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository'
+            $eventDispatcher: '@event_dispatcher'
+
+    # Event Subscribers - Tenant Context
+    App\Tenant\Infrastructure\EventSubscriber\CompanyCreatedSubscriber:
+        arguments:
+            $logger: '@logger'
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
+    App\Tenant\Infrastructure\EventSubscriber\UserInvitedSubscriber:
+        arguments:
+            $logger: '@logger'
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
+    # State Providers - Tenant Context
+    App\Tenant\Infrastructure\ApiPlatform\Provider\CompanyItemProvider:
+        arguments:
+            $companyRepository: '@App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository'
+        tags: ['api_platform.state_provider']
+
+    # CompanyProvider exists but NOT tagged - using default ORM provider to enable #[ApiFilter] support
+    App\Tenant\Infrastructure\ApiPlatform\Provider\CompanyProvider:
+        arguments:
+            $repository: '@App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository'
+            $entityManager: '@doctrine.orm.entity_manager'
+            $collectionExtensions: !tagged_iterator api_platform.doctrine.orm.query_extension.collection
+        autoconfigure: false  # Do NOT auto-tag as api_platform.state_provider
+
+    # User State Provider (DTO Pattern - workaround for UserInterface conflict)
+    App\Tenant\Infrastructure\ApiPlatform\Provider\UserStateProvider:
+        arguments:
+            $repository: '@App\Tenant\Infrastructure\Doctrine\Repository\UserRepository'
+            $entityManager: '@doctrine.orm.entity_manager'
+            $collectionExtensions: !tagged_iterator api_platform.doctrine.orm.query_extension.collection
+            $iriConverter: '@api_platform.iri_converter'
+        tags: ['api_platform.state_provider']
+
+    # State Processors - Tenant Context
+    App\Tenant\Infrastructure\ApiPlatform\Processor\CreateCompanyProcessor:
+        arguments:
+            $companyRepository: '@App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository'
+            $validator: '@validator'
+
+    App\Tenant\Infrastructure\ApiPlatform\Processor\UpdateCompanyProcessor:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+
+    # User State Processor (DTO Pattern - workaround for UserInterface conflict)
+    App\Tenant\Infrastructure\ApiPlatform\Processor\UserStateProcessor:
+        arguments:
+            $repository: '@App\Tenant\Infrastructure\Doctrine\Repository\UserRepository'
+            $entityManager: '@doctrine.orm.entity_manager'
+            $validator: '@validator'
+            $iriConverter: '@api_platform.iri_converter'
+        tags: ['api_platform.state_processor']
+
+    # Sylius Resources - CampaignManagement Context
+    App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+        tags: ['sylius.repository']
+
+    App\CampaignManagement\Infrastructure\Doctrine\Repository\ChannelRepository:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+        tags: ['sylius.repository']
+
+    # Sylius Factories - CampaignManagement Context
+    App\CampaignManagement\Infrastructure\Sylius\Factory\CampaignFactory:
+        tags: ['sylius.factory']
+
+    App\CampaignManagement\Infrastructure\Sylius\Factory\ChannelFactory:
+        tags: ['sylius.factory']
+
+    # Command Handlers - CampaignManagement Context
+    App\CampaignManagement\Application\Command\DuplicateCampaign\DuplicateCampaignHandler:
+        arguments:
+            $campaignRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository'
+            $campaignFactory: '@App\CampaignManagement\Infrastructure\Sylius\Factory\CampaignFactory'
+            $channelFactory: '@App\CampaignManagement\Infrastructure\Sylius\Factory\ChannelFactory'
+
+    App\CampaignManagement\Application\Command\ApplyCampaignTransition\ApplyCampaignTransitionHandler:
+        arguments:
+            $campaignRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository'
+            $campaignStatusStateMachine: '@state_machine.campaign_status'
+
+    # Query Handlers - CampaignManagement Context
+    App\CampaignManagement\Application\Query\GetCampaignStats\GetCampaignStatsHandler:
+        arguments:
+            $campaignRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository'
+
+    App\CampaignManagement\Application\Query\GetTopPerformingChannels\GetTopPerformingChannelsHandler:
+        arguments:
+            $channelRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\ChannelRepository'
+            $companyRepository: '@App\Tenant\Infrastructure\Doctrine\Repository\CompanyRepository'
+
+    # State Providers - CampaignManagement Context
+    App\CampaignManagement\Infrastructure\ApiPlatform\Provider\CampaignItemProvider:
+        arguments:
+            $campaignRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository'
+        tags: ['api_platform.state_provider']
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Provider\ChannelItemProvider:
+        arguments:
+            $channelRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\ChannelRepository'
+        tags: ['api_platform.state_provider']
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Provider\CampaignStatsProvider:
+        arguments:
+            $handler: '@App\CampaignManagement\Application\Query\GetCampaignStats\GetCampaignStatsHandler'
+            $requestStack: '@request_stack'
+        tags: ['api_platform.state_provider']
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Provider\TopPerformingChannelsProvider:
+        arguments:
+            $handler: '@App\CampaignManagement\Application\Query\GetTopPerformingChannels\GetTopPerformingChannelsHandler'
+            $requestStack: '@request_stack'
+        tags: ['api_platform.state_provider']
+
+    # State Processors - CampaignManagement Context
+    App\CampaignManagement\Infrastructure\ApiPlatform\Processor\CreateCampaignProcessor:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+            $validator: '@validator'
+            $eventDispatcher: '@event_dispatcher'
+            $security: '@security.helper'
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Processor\UpdateCampaignProcessor:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Processor\CreateChannelProcessor:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+            $validator: '@validator'
+            $eventDispatcher: '@event_dispatcher'
+            $security: '@security.helper'
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Processor\UpdateChannelProcessor:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+
+    # Custom Operations Processors - CampaignManagement Context
+    App\CampaignManagement\Infrastructure\ApiPlatform\Processor\DuplicateCampaignProcessor:
+        arguments:
+            $handler: '@App\CampaignManagement\Application\Command\DuplicateCampaign\DuplicateCampaignHandler'
+            $campaignRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository'
+
+    App\CampaignManagement\Infrastructure\ApiPlatform\Processor\ApplyCampaignTransitionProcessor:
+        arguments:
+            $handler: '@App\CampaignManagement\Application\Command\ApplyCampaignTransition\ApplyCampaignTransitionHandler'
+            $campaignRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\CampaignRepository'
+
+    # Event Subscribers - CampaignManagement Context (Domain Events)
+    App\CampaignManagement\Infrastructure\EventSubscriber\CampaignEventSubscriber:
+        arguments:
+            $logger: '@logger'
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
+    App\CampaignManagement\Infrastructure\EventSubscriber\ChannelEventSubscriber:
+        arguments:
+            $logger: '@logger'
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
+    # Sylius Resources - Analytics Context
+    App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+        tags: ['sylius.repository']
+
+    # Sylius Factories - Analytics Context
+    App\Analytics\Infrastructure\Sylius\Factory\ClickFactory:
+        tags: ['sylius.factory']
+
+    # Repository Interface Alias
+    App\Analytics\Domain\Repository\ClickRepositoryInterface: '@App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository'
+
+    # State Providers - Analytics Context
+    App\Analytics\Infrastructure\ApiPlatform\Provider\DashboardStatsProvider:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+            $security: '@security.helper'
+            $clickRepository: '@App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository'
+
+    App\Analytics\Infrastructure\ApiPlatform\Provider\CampaignStatsProvider:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+            $clickRepository: '@App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository'
+            $security: '@security.helper'
+
+    App\Analytics\Infrastructure\ApiPlatform\Provider\ChannelStatsProvider:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+            $clickRepository: '@App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository'
+            $security: '@security.helper'
+
+    # Command Handlers - Analytics Context
+    App\Analytics\Application\Command\SyncClicksFromBitly\SyncClicksFromBitlyHandler:
+        arguments:
+            $bitlyGateway: '@App\Bitly\Domain\Port\BitlyGatewayInterface'
+            $channelRepository: '@App\CampaignManagement\Infrastructure\Doctrine\Repository\ChannelRepository'
+            $clickRepository: '@App\Analytics\Infrastructure\Doctrine\Repository\ClickRepository'
+            $clickFactory: '@App\Analytics\Infrastructure\Sylius\Factory\ClickFactory'
+            $entityManager: '@doctrine.orm.entity_manager'
+            $eventDispatcher: '@event_dispatcher'
+            $logger: '@logger'
+
+    # Event Subscribers - Analytics Context (Domain Events)
+    App\Analytics\Infrastructure\EventSubscriber\ClickRecordedSubscriber:
+        arguments:
+            $logger: '@logger'
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
+    App\Analytics\Infrastructure\EventSubscriber\ClickThresholdReachedSubscriber:
+        arguments:
+            $logger: '@logger'
+        tags:
+            - { name: 'kernel.event_subscriber' }
+
+    # Bitly Context - Anticorruption Layer (ACL)
+    # BitlyApiKey Value Object Factory
+    App\Bitly\Infrastructure\Factory\BitlyApiKeyFactory:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+
+    # Bitly Gateway (Port Implementation)
+    App\Bitly\Infrastructure\Adapter\HttpBitlyGateway:
+        arguments:
+            $httpClient: '@http_client'
+            $apiKeyFactory: '@App\Bitly\Infrastructure\Factory\BitlyApiKeyFactory'
+            $logger: '@logger'
+
+    # Gateway Interface Alias
+    App\Bitly\Domain\Port\BitlyGatewayInterface: '@App\Bitly\Infrastructure\Adapter\HttpBitlyGateway'
+
+    # Sylius Resources - Settings Context
+    App\Settings\Infrastructure\Doctrine\Repository\SettingsRepository:
+        arguments:
+            $entityManager: '@doctrine.orm.entity_manager'
+        tags: ['sylius.repository']
+
+    App\Settings\Infrastructure\Sylius\Factory\SettingsFactory:
+        tags: ['sylius.factory']
+
+    # Repository Interface Alias - Settings
+    App\Settings\Domain\Repository\SettingsRepositoryInterface: '@App\Settings\Infrastructure\Doctrine\Repository\SettingsRepository'
+
+    # Command Handlers - Settings Context
+    App\Settings\Application\Command\UpdateSettings\UpdateSettingsHandler:
+        arguments:
+            $settingsRepository: '@App\Settings\Infrastructure\Doctrine\Repository\SettingsRepository'
+            $logger: '@logger'
+
+    # State Providers - Settings Context
+    App\Settings\Infrastructure\ApiPlatform\Provider\SettingsProvider:
+        arguments:
+            $settingsRepository: '@App\Settings\Infrastructure\Doctrine\Repository\SettingsRepository'
+
+    # State Processors - Settings Context
+    App\Settings\Infrastructure\ApiPlatform\Processor\UpdateSettingsProcessor:
+        arguments:
+            $updateSettingsHandler: '@App\Settings\Application\Command\UpdateSettings\UpdateSettingsHandler'
+            $settingsRepository: '@App\Settings\Infrastructure\Doctrine\Repository\SettingsRepository'
+
+
+    # Campaign Workflow Guards
+    App\CampaignManagement\Infrastructure\Workflow\Guard\CampaignGuard:
+        tags:
+            - { name: kernel.event_listener, event: workflow.campaign_status.guard.publish, method: guardPublish }
+            - { name: kernel.event_listener, event: workflow.campaign_status.guard.complete, method: guardComplete }
+            - { name: kernel.event_listener, event: workflow.campaign_status.guard.reactivate, method: guardReactivate }

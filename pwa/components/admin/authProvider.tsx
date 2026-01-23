@@ -44,10 +44,18 @@ const authProvider: AuthProvider = {
   },
   getPermissions: () => Promise.resolve(),
   getIdentity: async () => {
-    const session = getSession();
+    const session = await getSession();
 
-    // @ts-ignore
-    return session ? Promise.resolve(session.user) : Promise.reject();
+    if (!session?.user) {
+      return { id: '', fullName: 'Utilisateur', email: '' };
+    }
+
+    return {
+      id: session.user.email || '',
+      fullName: session.user.name || 'Utilisateur',
+      email: session.user.email || '',
+      avatar: session.user.image || undefined,
+    };
   },
   // Nothing to do here, this function will never be called
   handleCallback: () => Promise.resolve(),

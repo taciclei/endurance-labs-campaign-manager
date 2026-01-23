@@ -11,7 +11,7 @@ import {Providers} from "./providers";
 import {auth} from "./auth";
 
 export const metadata: Metadata = {
-  title: 'Welcome to API Platform!',
+  title: 'Endurance Labs Campaign Manager',
 }
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const session = await auth();

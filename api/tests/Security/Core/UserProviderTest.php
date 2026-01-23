@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Security\Core;
 
-use App\Entity\User;
-use App\Repository\UserRepository;
+use App\Tenant\Domain\Model\User;
+use App\Tenant\Domain\Repository\UserRepositoryInterface;
 use App\Security\Core\UserProvider;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
@@ -32,7 +32,7 @@ final class UserProviderTest extends TestCase
     {
         $this->registryMock = $this->createMock(ManagerRegistry::class);
         $this->managerMock = $this->createMock(ObjectManager::class);
-        $this->repositoryMock = $this->createMock(UserRepository::class);
+        $this->repositoryMock = $this->createMock(UserRepositoryInterface::class);
         $this->userMock = $this->createMock(User::class);
 
         $this->provider = new UserProvider($this->registryMock, $this->repositoryMock);
@@ -92,11 +92,12 @@ final class UserProviderTest extends TestCase
     {
         $this->expectException(UnsupportedUserException::class);
 
+        // User does NOT exist, so we need attributes to create it
         $this->repositoryMock
             ->expects($this->once())
             ->method('findOneBy')
             ->with(['email' => 'john.doe@example.com'])
-            ->willReturn($this->userMock)
+            ->willReturn(null) // User doesn't exist
         ;
         $this->repositoryMock->expects($this->never())->method('save');
 
@@ -114,6 +115,7 @@ final class UserProviderTest extends TestCase
     #[Test]
     public function itLoadsUserFromAttributes(): void
     {
+        // When user already exists, return it without calling save
         $this->repositoryMock
             ->expects($this->once())
             ->method('findOneBy')
@@ -121,9 +123,8 @@ final class UserProviderTest extends TestCase
             ->willReturn($this->userMock)
         ;
         $this->repositoryMock
-            ->expects($this->once())
+            ->expects($this->never()) // User exists, so save is NOT called
             ->method('save')
-            ->with($this->userMock)
         ;
 
         $this->assertSame($this->userMock, $this->provider->loadUserByIdentifier('john.doe@example.com', [
@@ -135,11 +136,6 @@ final class UserProviderTest extends TestCase
     #[Test]
     public function itCreatesAUserFromAttributes(): void
     {
-        $expectedUser = new User();
-        $expectedUser->firstName = 'John';
-        $expectedUser->lastName = 'DOE';
-        $expectedUser->email = 'john.doe@example.com';
-
         $this->repositoryMock
             ->expects($this->once())
             ->method('findOneBy')
@@ -149,12 +145,21 @@ final class UserProviderTest extends TestCase
         $this->repositoryMock
             ->expects($this->once())
             ->method('save')
-            ->with($expectedUser)
+            ->with($this->callback(function (User $user) {
+                return $user->getEmail() === 'john.doe@example.com'
+                    && $user->getFirstName() === 'John'
+                    && $user->getLastName() === 'DOE';
+            }))
         ;
 
-        $this->assertEquals($expectedUser, $this->provider->loadUserByIdentifier('john.doe@example.com', [
+        $result = $this->provider->loadUserByIdentifier('john.doe@example.com', [
             'given_name' => 'John',
             'family_name' => 'DOE',
-        ]));
+        ]);
+
+        $this->assertInstanceOf(User::class, $result);
+        $this->assertSame('john.doe@example.com', $result->getEmail());
+        $this->assertSame('John', $result->getFirstName());
+        $this->assertSame('DOE', $result->getLastName());
     }
 }

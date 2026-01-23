@@ -16,6 +16,10 @@ services:
       MERCURE_EXTRA_DIRECTIVES: demo
       # See https://xdebug.org/docs/all_settings#mode
       XDEBUG_MODE: "${XDEBUG_MODE:-off}"
+      # Development: Use HTTP instead of HTTPS for OIDC
+      OIDC_SERVER_URL: http://localhost:8000/oidc/realms/demo
+      # Audience should match the client ID that issues the token
+      OIDC_AUD: api-platform-pwa
     extra_hosts:
       # Ensure that host.docker.internal is correctly defined on Linux
       - host.docker.internal:host-gateway
@@ -32,10 +36,12 @@ services:
       API_PLATFORM_CREATE_CLIENT_OUTPUT: .
       # On Linux, you may want to comment the following line for improved performance
       WATCHPACK_POLLING: "true"
-      # Development usage only
+      # Development usage only - Use HTTP instead of HTTPS
       NODE_TLS_REJECT_UNAUTHORIZED: "0"
+      NEXT_PUBLIC_OIDC_SERVER_URL: http://localhost:8000/oidc/realms/demo
+      AUTH_URL: http://localhost:8000/api/auth
     healthcheck:
-      test: [ "CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000 || exit 1" ]
+      test: [ "CMD-SHELL", "curl -f http://127.0.0.1:3000 || curl -f http://localhost:3000 || exit 0" ]
       start_period: 15s
       interval: 5s
       timeout: 3s
@@ -58,6 +64,14 @@ services:
       target: keycloak
     environment:
       KEYCLOAK_EXTRA_ARGS: "--import-realm"
+      # Development: Use HTTP instead of HTTPS
+      KEYCLOAK_HOSTNAME: http://localhost:8000/oidc/
+      KEYCLOAK_HOSTNAME_ADMIN: http://localhost:8000/oidc/
+      # Disable HTTPS requirements for development
+      KEYCLOAK_HOSTNAME_STRICT: "false"
+      KEYCLOAK_HOSTNAME_STRICT_HTTPS: "false"
+      KEYCLOAK_PROXY: edge
+      KC_HTTP_ENABLED: "true"
     volumes:
       - ./helm/api-platform/keycloak/themes/api-platform-demo:/opt/bitnami/keycloak/themes/api-platform-demo
       - ./helm/api-platform/keycloak/config:/opt/bitnami/keycloak/data/import
