@@ -66,7 +66,7 @@ jobs:
         run: echo "NEXT_PUBLIC_OIDC_SERVER_URL=https://${{ steps.set-github-outputs.outputs.url }}/oidc/realms/demo" >> $GITHUB_ENV
       -
         name: Build Docker images
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@v7
         with:
           # push and load may not be set together
           # must push manually in a next step
